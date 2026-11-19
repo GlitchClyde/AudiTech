@@ -15,3 +15,6 @@ button{background:none;border:0;color:var(--fg);padding:10px 14px;text-align:lef
 .drawer{position:fixed;top:0;right:0;width:340px;height:100%;background:var(--panel);border-left:1px solid var(--brass);padding:18px;display:flex;flex-direction:column;gap:8px;z-index:5}
 .drawer input{background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:8px;font-family:ui-monospace,monospace}
 .drawer .conn{border:1px solid var(--brass);color:var(--brass)}
+.drawer{overflow:auto}.drawer textarea{height:180px;background:var(--bg);color:var(--fg);border:1px solid var(--line);font:11px ui-monospace,monospace}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:9}
+.modalbox{background:var(--panel);border:1px solid var(--brass);max-width:560px;max-height:85vh;overflow:auto;padding:20px}.modalbox h4{color:var(--brass);margin:14px 0 4px}.modalbox p{margin:0;font-size:14px}
