@@ -21,3 +21,4 @@ export const addWhitelist = (sender: string) => tx(W, 'readwrite', (s) => s.put(
 export const getWhitelist = async (): Promise<string[]> => (await tx<{ sender: string }[]>(W, 'readonly', (s) => s.getAll())).map((x) => x.sender);
 export const setCounter = (key: string, value: number) => tx(T, 'readwrite', (s) => s.put({ key, value }));
 export const getCounters = () => tx<{ key: string; value: number }[]>(T, 'readonly', (s) => s.getAll());
+export const removeWhitelist = (sender: string) => tx(W, 'readwrite', (s) => s.delete(sender));

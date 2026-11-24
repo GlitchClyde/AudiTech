@@ -2,13 +2,13 @@ import './styles/main.css';
 import { MOCK } from './data/mockEmails';
 import { analyze } from './engine/heuristics';
 import type { MailMsg, Row, Status } from './types/audit';
-import { addWhitelist, getVerdicts, getWhitelist, putVerdict, setCounter } from './storage/auditStore';
+import { addWhitelist, removeWhitelist, getVerdicts, getWhitelist, putVerdict, setCounter } from './storage/auditStore';
 import { connect } from './gmail/auth';
 import { ensureLabels } from './gmail/labels';
 import { escalate, statusFor } from './engine/pipeline';
 import { securityModal } from './ui/securityModal';
-import { fetchUnread } from './gmail/fetch';
-import { archiveWithLabel, labelOnly, quarantine, restore, toInbox } from './gmail/actions';
+import { gmailConnector, sandboxConnector, type MailConnector } from './connectors/mailConnector';
+import { exportHistory } from './storage/exporter';
 
 const toRow = (msg: MailMsg): Row => {
   const a = analyze(msg);
@@ -17,7 +17,8 @@ const toRow = (msg: MailMsg): Row => {
 };
 const rows: Row[] = MOCK.map(toRow);
 let filter = 'Quarantine Bin';
-let modal = false; let watch: number | null = null; let labelMap: Record<string, string> = {}; let live = false; let drawer = false; let note = ''; let whitelist: string[] = [];
+const conn = (): MailConnector => (live ? gmailConnector : sandboxConnector);
+let batch = 25; let modal = false; let watch: number | null = null; let labelMap: Record<string, string> = {}; let live = false; let drawer = false; let note = ''; let whitelist: string[] = [];
 let selected: string | null = rows[0]?.msg.id ?? null;
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -32,21 +33,23 @@ function persist(r: Row): void {
 function move(r: Row, s: Status) { r.prevStatus = r.status; r.status = s; persist(r); if (live) void syncMove(r, s); render(); }
 async function syncMove(r: Row, s: Status): Promise<void> {
   try {
-    if (s === 'INBOX') { if (r.prevStatus === 'IN QUARANTINE BIN') await restore(r.msg.id); else await toInbox(r.msg.id); }
-    else if (s === 'IN QUARANTINE BIN') { const l = labelMap['Auditech/Phishing & Scam']; if (l) await quarantine(r.msg.id, l); }
+    const l = labelMap[`Auditech/${r.a.category}`];
+    if (s === 'INBOX') { if (r.prevStatus === 'IN QUARANTINE BIN') await conn().restore(r.msg.id); else await conn().toInbox(r.msg.id); }
+    else if (s === 'IN QUARANTINE BIN') { const q = labelMap['Auditech/Phishing & Scam']; if (q) await conn().quarantine(r.msg.id, q); }
+    else { if (r.prevStatus === 'IN QUARANTINE BIN') await conn().restore(r.msg.id); if (l) await conn().archive(r.msg.id, l); }
   } catch (e) { note = e instanceof Error ? e.message : 'Gmail sync failed'; render(); }
 }
 async function applyLive(r: Row): Promise<void> {
   const lid = labelMap[`Auditech/${r.a.category}`];
   if (r.a.category === 'Keep in Inbox' || !lid) return;
-  if (r.status === 'IN QUARANTINE BIN') await quarantine(r.msg.id, lid);
-  else if (r.status === 'ARCHIVED') await archiveWithLabel(r.msg.id, lid);
-  else await labelOnly(r.msg.id, lid);
+  if (r.status === 'IN QUARANTINE BIN') await conn().quarantine(r.msg.id, lid);
+  else if (r.status === 'ARCHIVED') await conn().archive(r.msg.id, lid);
+  else await conn().tag(r.msg.id, lid);
 }
 async function auditUnread(): Promise<void> {
   try {
     note = 'Auditing unread mail...'; render();
-    const msgs = await fetchUnread(25);
+    const msgs = await conn().fetchUnread(batch);
     rows.length = 0;
     for (const m of msgs) rows.push(toRow(m));
     for (const r of rows) {
@@ -60,6 +63,14 @@ async function auditUnread(): Promise<void> {
     note = `Audited ${rows.length} messages. Nothing was permanently deleted.`;
   } catch (e) { note = e instanceof Error ? e.message : 'Audit failed'; }
   render();
+}
+function applyWhitelist(): void {
+  for (const x of rows) if (whitelist.includes(x.msg.from.toLowerCase()) && x.status === 'IN QUARANTINE BIN' && !x.humanVerified) { x.prevStatus = x.status; x.status = 'INBOX'; x.a = { ...x.a, category: 'Keep in Inbox' }; persist(x); }
+}
+function exportBox(): HTMLElement {
+  const w = h('div', 'mockbox'); w.append(h('h4', '', 'Audit history export'));
+  for (const k of ['csv', 'json'] as const) { const b = h('button', 'conn', `Export ${k.toUpperCase()}`); b.onclick = async () => { try { note = `Exported ${await exportHistory(k)} records.`; } catch { note = 'Export failed'; } render(); }; w.append(b); }
+  return w;
 }
 function loadMock(json: string): string {
   try {
@@ -86,6 +97,7 @@ async function init(): Promise<void> {
   try {
     whitelist = await getWhitelist();
     for (const v of await getVerdicts()) { const r = rows.find((x) => x.msg.id === v.id); if (r) { r.status = v.status; r.humanVerified = v.humanVerified; } }
+    applyWhitelist();
     for (const r of rows) persist(r);
     await setCounter('audited', rows.length);
   } catch { note = 'IndexedDB unavailable; running without persistence.'; }
@@ -97,7 +109,7 @@ function drawerEl(): HTMLElement {
   field('Google OAuth Client ID', 'au_cid'); field('Gemini API Key', 'au_gem');
   const c = h('button', 'conn', 'Connect Gmail & create labels');
   c.onclick = async () => { try { await connect(sessionStorage.getItem('au_cid') ?? ''); const m = await ensureLabels(); live = true; labelMap = m; note = `Connected. ${Object.keys(m).length} labels ready.`; } catch (e) { note = e instanceof Error ? e.message : 'Connect failed'; } render(); };
-  d.append(c, h('p', 'mono', note), mockEditor(), h('p', 'mono', 'Keys live in this tab (sessionStorage) and are cleared when it closes.'));
+  d.append(c, h('p', 'mono', note), mockEditor(), exportBox(), h('p', 'mono', 'Keys live in this tab (sessionStorage) and are cleared when it closes.'));
   return d;
 }
 
@@ -106,7 +118,7 @@ function render(): void {
   app.replaceChildren();
   const bar = h('header', 'bar'); bar.append(h('b', 'brand', 'AUDITECH'), h('span', `badge${live ? ' liveb' : ''}`, live ? 'LIVE GMAIL' : 'SANDBOX'));
   const sb = h('button', '', 'Settings'); sb.onclick = () => { drawer = !drawer; render(); }; bar.append(sb);
-  if (live) { const ab = h('button', '', 'Audit Unread (25)'); ab.onclick = () => void auditUnread(); bar.append(ab); }
+  if (live) { const ab = h('button', '', `Audit Unread (${batch})`); ab.onclick = () => void auditUnread(); const bb = h('button', '', `Batch: ${batch}`); bb.onclick = () => { batch = batch === 25 ? 50 : 25; render(); }; bar.append(ab, bb); }
   const sec = h('button', '', 'Security & Architecture'); sec.onclick = () => { modal = true; render(); }; bar.append(sec);
   if (live) { const wb = h('button', '', `Auto-Watch: ${watch === null ? 'OFF' : 'ON'}`); wb.onclick = () => { if (watch === null) watch = window.setInterval(() => void auditUnread(), 60000); else { clearInterval(watch); watch = null; } render(); }; bar.append(wb); }
   app.append(bar);
@@ -118,7 +130,13 @@ function render(): void {
   const rail = h('nav', 'rail');
   for (const f of FILTERS) { const b = h('button', f === filter ? 'on' : '', f === 'Quarantine Bin' ? `${f} (${q})` : f); b.onclick = () => { filter = f; render(); }; rail.append(b); }
   const feed = h('section', 'feed');
-  if (filter === 'Trusted Domains') for (const w of whitelist) feed.append(h('div', 'row mono', w));
+  if (filter === 'Trusted Domains') {
+    const inp = h('input'); inp.placeholder = 'sender@example.com';
+    const add = h('button', 'conn', 'Add trusted sender');
+    add.onclick = () => { const v = inp.value.trim().toLowerCase(); if (v && !whitelist.includes(v)) { whitelist.push(v); void addWhitelist(v); applyWhitelist(); } render(); };
+    feed.append(inp, add);
+    for (const w of whitelist) { const row = h('div', 'row mono', w); const rm = h('button', '', 'Remove'); rm.onclick = () => { whitelist = whitelist.filter((x) => x !== w); void removeWhitelist(w); render(); }; row.append(rm); feed.append(row); }
+  }
   for (const r of visible()) {
     const row = h('div', `row${r.msg.id === selected ? ' sel' : ''}`);
     const pill = h('span', `pill ${r.a.riskScore >= 40 ? 'hi' : 'lo'}`, String(r.a.riskScore));
@@ -148,6 +166,7 @@ function inspector(): HTMLElement {
     btn('Trust Sender & Restore', () => { const d = r.msg.from; if (!whitelist.includes(d)) whitelist.push(d); void addWhitelist(d); move(r, 'INBOX'); });
     btn(r.humanVerified ? 'Threat confirmed ✓' : 'Confirm Threat (keep in Trash)', () => { r.humanVerified = true; persist(r); render(); });
   } else btn('Move to Quarantine Bin', () => move(r, 'IN QUARANTINE BIN'));
+  if (r.status !== r.prevStatus) btn('Undo last action', () => move(r, r.prevStatus));
   if (sessionStorage.getItem('au_gem')) btn('Verify with Gemini (Pass 2)', async () => {
     try { r.a = await escalate(msg, a, sessionStorage.getItem('au_gem') ?? '', true); r.prevStatus = r.status; r.status = statusFor(r.a.category); persist(r); if (live) await applyLive(r); } catch (e) { note = e instanceof Error ? e.message : 'Gemini failed'; }
     render();

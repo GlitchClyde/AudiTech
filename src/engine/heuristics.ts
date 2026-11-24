@@ -38,6 +38,7 @@ export function analyze(m: MailMsg): Analysis {
     if (h.includes('xn--')) add(25, `Punycode homoglyph domain: ${h}`);
   }
   for (const f of m.attachments) if (BAD_EXT.some((e) => f.toLowerCase().endsWith(e))) add(30, `High-risk attachment: ${f}`);
+  if (score > 0 && /gift cards?|wire transfer|urgent|act now|within \d+ hours|(suspended|locked)/i.test(`${m.subject} ${text}`)) add(15, 'Pressure / payment-request language');
   score = Math.min(100, score);
 
   let category: Category = score >= 40 ? 'Phishing & Scam' : 'Keep in Inbox';
