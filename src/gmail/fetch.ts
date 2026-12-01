@@ -14,16 +14,19 @@ const hv = (p: Part, n: string): string => p.headers?.find((h) => h.name.toLower
 const res = (ar: string, k: string): AuthResult => { const v = ar.match(new RegExp(`${k}=(\\w+)`, 'i'))?.[1]?.toLowerCase(); return v === 'pass' ? 'pass' : v === 'fail' || v === 'softfail' ? 'fail' : 'none'; };
 const addr = (s: string): { name: string; email: string } => { const m = s.match(/^(.*?)\s*<([^>]+)>/); return m ? { name: (m[1] ?? '').replace(/"/g, '').trim(), email: (m[2] ?? '').trim() } : { name: '', email: s.trim() }; };
 
+async function one(id: string): Promise<MailMsg | null> {
+  const p = (await gmail<Raw>(`messages/${id}?format=full`)).payload;
+  if (!p) return null;
+  const o = { html: '', text: '', files: [] as string[] };
+  walk(p, o);
+  const from = addr(hv(p, 'from')); const rt = hv(p, 'reply-to'); const ar = hv(p, 'authentication-results');
+  return { id, fromName: from.name || from.email, from: from.email, replyTo: rt ? addr(rt).email : undefined, subject: hv(p, 'subject') || '(no subject)', bodyHtml: o.html || `<p>${esc(o.text)}</p>`, auth: { spf: res(ar, 'spf'), dkim: res(ar, 'dkim'), dmarc: res(ar, 'dmarc') }, listUnsubscribe: !!hv(p, 'list-unsubscribe'), attachments: o.files };
+}
+/** Fetches in parallel batches of 5 to stay well under Gmail per-user rate limits. */
 export async function fetchUnread(max = 25): Promise<MailMsg[]> {
   const list = await gmail<{ messages?: { id: string }[] }>(`messages?q=${encodeURIComponent('is:unread in:inbox')}&maxResults=${max}`);
+  const ids = (list.messages ?? []).map((m) => m.id);
   const out: MailMsg[] = [];
-  for (const { id } of list.messages ?? []) {
-    const p = (await gmail<Raw>(`messages/${id}?format=full`)).payload;
-    if (!p) continue;
-    const o = { html: '', text: '', files: [] as string[] };
-    walk(p, o);
-    const from = addr(hv(p, 'from')); const rt = hv(p, 'reply-to'); const ar = hv(p, 'authentication-results');
-    out.push({ id, fromName: from.name || from.email, from: from.email, replyTo: rt ? addr(rt).email : undefined, subject: hv(p, 'subject') || '(no subject)', bodyHtml: o.html || `<p>${esc(o.text)}</p>`, auth: { spf: res(ar, 'spf'), dkim: res(ar, 'dkim'), dmarc: res(ar, 'dmarc') }, listUnsubscribe: !!hv(p, 'list-unsubscribe'), attachments: o.files });
-  }
+  for (let i = 0; i < ids.length; i += 5) for (const m of await Promise.all(ids.slice(i, i + 5).map(one))) if (m) out.push(m);
   return out;
 }

@@ -19,3 +19,5 @@ Create an OAuth Web client, enable the Gmail API, add your origin (e.g. `http://
 `npm run build`, then publish `dist/` (e.g. via the `gh-pages` branch or a Pages workflow).
 ## Tests & CI
 `npm test` runs the Pass 1 heuristic suite against every sandbox scenario. `.github/workflows/deploy.yml` tests, builds and deploys to GitHub Pages on every push to `main` (repo Settings > Pages > Source: GitHub Actions).
+## Domain reputation (Pass 1)
+`src/engine/domainRep.ts` catches lookalike domains (`paypa1`, `micr0soft`, `rnicrosoft`), brand names inside unofficial domains, and institutional titles sent from free-mail. Auth passing (SPF/DKIM/DMARC) is not treated as trust.

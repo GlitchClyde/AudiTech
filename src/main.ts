@@ -157,8 +157,12 @@ function inspector(): HTMLElement {
   p.append(h('h4', '', 'Links (inert text)'));
   for (const l of a.links) p.append(h('div', `mono${l.mismatch ? ' bad' : ''}`, `${l.text} → ${l.href}`));
   if (a.summary) p.append(h('h4', '', 'Gemini summary'), h('p', '', a.summary));
-  p.append(h('h4', '', 'Threat indicators'));
-  for (const i of a.indicators) p.append(h('div', 'bad', `• ${i}`));
+  p.append(h('h4', '', 'Why this score'));
+  for (const b of a.breakdown ?? []) p.append(h('div', 'mono bad', `+${b.pts}  ${b.why}`));
+  const total = Math.min(100, (a.breakdown ?? []).reduce((n, b) => n + b.pts, 0));
+  p.append(h('div', 'mono', `Pass 1 total ${total}/100 · ${total >= 40 ? '40+ = quarantined, AI cannot override' : total >= 25 ? '25-39 = sent to Gemini for review' : 'under 25 = handled locally'}`));
+  if (a.indicators.some((x) => x.startsWith('AI:'))) p.append(h('h4', '', 'AI findings'));
+  for (const i of a.indicators.filter((x) => x.startsWith('AI:'))) p.append(h('div', 'bad', `• ${i}`));
   const acts = h('div', 'acts');
   const btn = (t: string, fn: () => void) => { const b = h('button', '', t); b.onclick = fn; acts.append(b); };
   if (r.status === 'IN QUARANTINE BIN') {

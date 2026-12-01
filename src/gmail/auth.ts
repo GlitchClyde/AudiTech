@@ -18,3 +18,4 @@ export async function connect(clientId: string): Promise<void> {
     google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: SCOPE, callback: (r) => { if (r.access_token) { token = r.access_token; res(); } else rej(new Error(r.error ?? 'auth failed')); } }).requestAccessToken();
   });
 }
+export const setToken = (t: string | null): void => { token = t; }; // used by tests

@@ -14,6 +14,7 @@ export const MOCK: MailMsg[] = [
   mk('p5', 'Dean Ramos', 'dean.ramos.office@gmail.com', 'Urgent: need gift cards today', '<p>Are you at your desk? I need 5 gift cards for a client. Reply here only.</p>', { replyTo: 'dean.ramos.cash@proton.me', auth: { spf: 'pass', dkim: 'none', dmarc: 'none' } }),
   mk('p6', 'Microsoft 365', 'no-reply@micr0soft-support.net', 'Mailbox storage full', '<p>Upgrade now: <a href="http://storage-fix.ru/x">microsoft.com/storage</a></p>', { auth: bad }),
   mk('p7', 'J&T Express', 'parcel@jt-delivery-track.cc', 'Parcel held - pay P35 fee', '<p>Track here <a href="http://203.0.113.9/pay">jtexpress.ph/track</a></p>', { auth: { spf: 'fail', dkim: 'none', dmarc: 'none' } }),
+  mk('p8', 'Google Security', 'support@g00gle-security.com', 'Security alert: new device', '<p>Review activity on your account.</p>'), // passes SPF/DKIM/DMARC: auth alone is not trust
   // --- ACCOUNT LOGINS: archive ---
   mk('l1', 'Google', 'no-reply@accounts.google.com', 'Your verification code', '<p>Your one-time code is 482913. Do not share it.</p>'),
   mk('l2', 'GitHub', 'noreply@github.com', 'New sign-in to your account', '<p>We noticed a new sign-in from Manila, PH.</p>'),

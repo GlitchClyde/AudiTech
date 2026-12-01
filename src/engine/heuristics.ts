@@ -1,3 +1,4 @@
+import { domainFindings } from './domainRep';
 import type { Analysis, Category, LinkInfo, MailMsg } from '../types/audit';
 const BRANDS = ['gcash', 'bdo', 'bpi', 'maya', 'paypal', 'google', 'microsoft', 'university', 'it support'];
 const BAD_EXT = ['.html', '.htm', '.iso', '.exe', '.scr', '.js', '.vbs', '.zip'];
@@ -21,8 +22,9 @@ export function parseBody(html: string): { text: string; links: LinkInfo[] } {
 export function analyze(m: MailMsg): Analysis {
   const { text, links } = parseBody(m.bodyHtml);
   const ind: string[] = [];
+  const bd: { pts: number; why: string }[] = [];
   let score = 0;
-  const add = (pts: number, why: string) => { score += pts; ind.push(why); };
+  const add = (pts: number, why: string) => { score += pts; ind.push(why); bd.push({ pts, why }); };
   const fd = domainOf(m.from);
   if (m.auth.spf === 'fail') add(25, 'SPF failed');
   if (m.auth.dkim === 'fail') add(25, 'DKIM failed');
@@ -31,6 +33,7 @@ export function analyze(m: MailMsg): Analysis {
   const name = m.fromName.toLowerCase();
   const brand = BRANDS.find((b) => name.includes(b));
   if (brand && !fd.includes(brand.replace(/\s/g, ''))) add(30, `Display name impersonates "${brand}" from ${fd}`);
+  for (const f of domainFindings(m.from, m.fromName)) add(f.pts, f.why);
   for (const l of links) {
     if (l.mismatch) add(25, `Link text "${l.text}" points to ${hostOf(l.href)}`);
     const h = hostOf(l.href);
@@ -49,5 +52,5 @@ export function analyze(m: MailMsg): Analysis {
     else if (/shared .* with you|invited you|calendar invitation|repository|access granted/.test(t)) category = 'Distribution & Access';
     else if (m.listUnsubscribe) category = 'Marketing Emails';
   }
-  return { category, riskScore: score, indicators: ind, engine: 'PASS 1: HEURISTIC', text, links };
+  return { category, riskScore: score, indicators: ind, breakdown: bd, engine: 'PASS 1: HEURISTIC', text, links };
 }
