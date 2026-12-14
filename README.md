@@ -1,23 +1,84 @@
+<div align="center">
+
 # Auditech
-Zero-backend, local-first Gmail phishing triage (TypeScript + Vite).
+
+**Phishing triage for your Gmail inbox. Reversible by design, with no backend.**
+
+[Live Demo](https://glitchclyde.github.io/[repo-name]/) · [Threat Model](docs/THREAT_MODEL.md) · [Report a Vulnerability](SECURITY.md)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-build-646CFF?logo=vite&logoColor=white)
+![CI](https://github.com/GlitchClyde/[repo-name]/actions/workflows/ci.yml/badge.svg)
+![License](https://img.shields.io/badge/license-MIT-C59B5F)
+
+</div>
+
+![Auditech triage view](docs/screenshot-triage.png)
+
+## What it does
+
+Auditech reads your Gmail, flags likely phishing and scams, and sorts the rest
+into useful categories. Suspicious mail goes to a **Quarantine Bin** (Gmail Trash
+plus a label), so every decision can be undone.
+
+## Features
+
+- **Two-pass detection**
+  1. *Local pass:* RFC header checks (SPF/DKIM/DMARC results, Reply-To mismatch) and URL heuristics, all in your browser
+  2. *AI pass:* ambiguous messages are escalated to Gemini for a second opinion
+- **Five categories:** Phishing & Scam, Transaction Receipts, Account Logins, Marketing Emails, Distribution & Access
+- **Reversible quarantine:** uses only the `gmail.modify` scope, so it *cannot* permanently delete mail
+- **Audit store with rollback** in IndexedDB
+- **Three-pane forensic view** for reviewing evidence behind each verdict
+- **Demo Mode** with a sandbox inbox, so you can try it without signing in
+
+## Security design
+
+| Concern | Mitigation |
+|---|---|
+| Accidental data loss | `gmail.modify` only; quarantine = Trash + label, never permanent delete |
+| Malicious email content | Text-only rendering, no remote images, no HTML execution |
+| Prompt injection via email body | Email content is fenced and treated as untrusted data in the model prompt |
+| XSS / script injection | Strict Content Security Policy |
+| Secret exposure | No secrets committed; [describe how the Gemini key is handled] |
+| Server compromise | There is no server |
+
+Full analysis: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+
+## Privacy: what leaves your device
+
+Be clear about this. The local pass never leaves your browser. When the AI pass
+runs, **the content of escalated emails is sent to Google's Gemini API.** You can
+disable the AI pass and use heuristics only. [Confirm and adjust this section to match the app.]
+
+## Tech stack
+
+TypeScript (strict) · Vite · IndexedDB · Gmail API · Gemini API · GitHub Actions · GitHub Pages
+
+## Run it yourself
+
+```bash
+git clone https://github.com/GlitchClyde/[repo-name].git
+cd [repo-name]
+npm install
+cp .env.example .env   # add your own Google OAuth client ID
+npm run dev
 ```
-npm install && npm run dev      # sandbox demo works with no credentials
-npm run build
-```
-## Security model
-Client-side only; OAuth scope `gmail.modify` only (no permanent delete, ever); threats go to Gmail Trash + label (reversible);
-email HTML is parsed in a detached DOM and shown as plain text; links are inert text; token in memory; strict CSP in `index.html`.
-Gemini Pass 2 fences email text in `<untrusted_email_payload>`; a Pass 1 score of 40+ can't be downgraded by the model.
-## Architecture
-- `src/engine` heuristics (Pass 1), Gemini verifier (Pass 2), pipeline
-- `src/connectors/mailConnector.ts` provider-neutral interface (Gmail + Sandbox); add Outlook/IMAP by implementing it
-- `src/storage` IndexedDB store (verdicts, rollback snapshots, whitelist, telemetry) and CSV/JSON exporter
-- `src/data/mockEmails.ts` editable sandbox scenarios
-## Google Cloud setup
-Create an OAuth Web client, enable the Gmail API, add your origin (e.g. `http://localhost:5173` or your GitHub Pages URL) as an authorized JavaScript origin, add yourself as a test user.
-## Deploy to GitHub Pages
-`npm run build`, then publish `dist/` (e.g. via the `gh-pages` branch or a Pages workflow).
-## Tests & CI
-`npm test` runs the Pass 1 heuristic suite against every sandbox scenario. `.github/workflows/deploy.yml` tests, builds and deploys to GitHub Pages on every push to `main` (repo Settings > Pages > Source: GitHub Actions).
-## Domain reputation (Pass 1)
-`src/engine/domainRep.ts` catches lookalike domains (`paypa1`, `micr0soft`, `rnicrosoft`), brand names inside unofficial domains, and institutional titles sent from free-mail. Auth passing (SPF/DKIM/DMARC) is not treated as trust.
+
+**Why self-host?** Gmail's `gmail.modify` is a restricted scope, so a public app needs
+Google's verification before arbitrary users can sign in. Demo Mode shows the full
+experience; for your real inbox, create your own OAuth client (steps in
+[docs/SETUP.md](docs/SETUP.md)).
+
+## Limitations
+
+- Heuristics and LLM verdicts can be wrong. Treat results as triage, not proof.
+- [Add 2-3 honest limits, e.g. languages tested, false-positive rate if you measured it.]
+
+## What I learned
+
+- [Real lessons: defending an LLM call against prompt injection, OAuth scope minimization, CSP in a Vite build.]
+
+## License
+
+MIT © Clyde Justine Nate
