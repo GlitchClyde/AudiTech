@@ -4,11 +4,11 @@
 
 **Phishing triage for your Gmail inbox. Reversible by design, with no backend.**
 
-[Live Demo](https://glitchclyde.github.io/[repo-name]/) · [Threat Model](docs/THREAT_MODEL.md) · [Report a Vulnerability](SECURITY.md)
+[Live Demo](https://glitchclyde.github.io/auditech/) · [Threat Model](docs/THREAT_MODEL.md) · [Report a Vulnerability](SECURITY.md)
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-build-646CFF?logo=vite&logoColor=white)
-![CI](https://github.com/GlitchClyde/[repo-name]/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/GlitchClyde/auditech/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-C59B5F)
 
 </div>
@@ -58,8 +58,8 @@ TypeScript (strict) · Vite · IndexedDB · Gmail API · Gemini API · GitHub Ac
 ## Run it yourself
 
 ```bash
-git clone https://github.com/GlitchClyde/[repo-name].git
-cd [repo-name]
+git clone https://github.com/GlitchClyde/auditech.git
+cd auditech
 npm install
 cp .env.example .env   # add your own Google OAuth client ID
 npm run dev
