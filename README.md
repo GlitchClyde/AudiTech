@@ -82,3 +82,7 @@ experience; for your real inbox, create your own OAuth client (steps in
 ## License
 
 MIT © Clyde Justine Nate
+
+## Privacy & security controls
+See [security.md](security.md) for the threat model. Highlights: opt-in redacted Gemini, memory-only token with revoke and idle lock, snippets off by default, wipe-all-data button, strict CSP.
+Requires **Node 22+**.

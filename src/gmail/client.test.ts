@@ -12,3 +12,10 @@ describe('gmail client retry', () => {
   it('gives up after 4 attempts on persistent 500s', async () => { setToken('t'); const f = vi.fn(() => res(500)); vi.stubGlobal('fetch', f); await expect(gmail('labels')).rejects.toThrow('500'); expect(f).toHaveBeenCalledTimes(4); });
   it('refuses to call without a token', async () => { await expect(gmail('labels')).rejects.toThrow('Not connected'); });
 });
+describe('session expiry', () => {
+  it('clears the token on 401 and asks to reconnect', async () => {
+    setToken('t'); vi.stubGlobal('fetch', vi.fn(() => res(401)));
+    await expect(gmail('labels')).rejects.toThrow('expired');
+    await expect(gmail('labels')).rejects.toThrow('Not connected');
+  });
+});

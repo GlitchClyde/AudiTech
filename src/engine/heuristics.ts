@@ -1,4 +1,5 @@
 import { domainFindings } from './domainRep';
+import { hasHidden } from './sanitize';
 import type { Analysis, Category, LinkInfo, MailMsg } from '../types/audit';
 const BRANDS = ['gcash', 'bdo', 'bpi', 'maya', 'paypal', 'google', 'microsoft', 'university', 'it support'];
 const BAD_EXT = ['.html', '.htm', '.iso', '.exe', '.scr', '.js', '.vbs', '.zip'];
@@ -7,7 +8,7 @@ const hostOf = (u: string): string => { try { return new URL(u).hostname.toLower
 
 /** Parses hostile HTML in a detached document: nothing is attached to the live DOM, nothing executes. */
 export function parseBody(html: string): { text: string; links: LinkInfo[] } {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(html.slice(0, 500_000), 'text/html');
   const links: LinkInfo[] = [];
   doc.querySelectorAll('a[href]').forEach((a) => {
     const text = (a.textContent ?? '').trim();
@@ -33,6 +34,7 @@ export function analyze(m: MailMsg): Analysis {
   const name = m.fromName.toLowerCase();
   const brand = BRANDS.find((b) => name.includes(b));
   if (brand && !fd.includes(brand.replace(/\s/g, ''))) add(30, `Display name impersonates "${brand}" from ${fd}`);
+  if (hasHidden(m.fromName) || hasHidden(m.subject)) add(15, 'Hidden or bidirectional control characters in sender/subject');
   for (const f of domainFindings(m.from, m.fromName)) add(f.pts, f.why);
   for (const l of links) {
     if (l.mismatch) add(25, `Link text "${l.text}" points to ${hostOf(l.href)}`);

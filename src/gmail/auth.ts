@@ -1,10 +1,11 @@
 const SCOPE = 'https://www.googleapis.com/auth/gmail.modify'; // least privilege: never https://mail.google.com/
 interface TokenResp { access_token?: string; error?: string }
 interface TokenClient { requestAccessToken(): void }
-declare const google: { accounts: { oauth2: { initTokenClient(c: { client_id: string; scope: string; callback: (r: TokenResp) => void }): TokenClient } } };
+declare const google: { accounts: { oauth2: { initTokenClient(c: { client_id: string; scope: string; callback: (r: TokenResp) => void }): TokenClient; revoke(t: string, done: () => void): void } } };
 let token: string | null = null; // memory only: never localStorage/IndexedDB
 export const getToken = (): string | null => token;
-export const disconnect = (): void => { token = null; };
+/** Clears the in-memory token and revokes it with Google so it cannot be reused. */
+export function disconnect(): void { const t = token; token = null; if (t) { try { google.accounts.oauth2.revoke(t, () => undefined); } catch { /* GIS not loaded */ } } }
 function loadGis(): Promise<void> {
   return new Promise((res, rej) => {
     const s = document.createElement('script');

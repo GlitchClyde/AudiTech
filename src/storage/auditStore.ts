@@ -22,3 +22,7 @@ export const getWhitelist = async (): Promise<string[]> => (await tx<{ sender: s
 export const setCounter = (key: string, value: number) => tx(T, 'readwrite', (s) => s.put({ key, value }));
 export const getCounters = () => tx<{ key: string; value: number }[]>(T, 'readonly', (s) => s.getAll());
 export const removeWhitelist = (sender: string) => tx(W, 'readwrite', (s) => s.delete(sender));
+export async function wipeStore(): Promise<void> {
+  if (dbp) { try { (await dbp).close(); } catch { /* already closed */ } dbp = null; }
+  await new Promise<void>((res, rej) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = () => res(); r.onblocked = () => res(); r.onerror = () => rej(r.error); });
+}
