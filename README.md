@@ -21,6 +21,7 @@ Everything runs in your browser. There is no Auditech server.
 
 ## Features
 
+- **Gmail-style interface:** folders with counts, search, message list with reading pane, bulk actions, undo snackbar, light/dark theme, keyboard shortcuts (press `?`), and a first-run tour plus built-in help center.
 - **Two-pass detection**
   1. *Local pass (always on):* SPF/DKIM/DMARC results, Reply-To mismatch, display-name spoofing, link-text vs. real-URL mismatch, raw-IP and Punycode links, risky attachments, lookalike domains (`paypa1`, `micr0soft`), hidden/bidirectional characters, and pressure language.
   2. *AI pass (opt-in):* ambiguous messages get a second opinion from Gemini, using redacted text only.
@@ -30,7 +31,7 @@ Everything runs in your browser. There is no Auditech server.
 - **Audit store with rollback** in IndexedDB, plus a trusted-sender whitelist editor and CSV/JSON export.
 - **Three-pane forensic view:** safe text-only preview, authentication matrix, link table, score breakdown.
 - **Auto-Watch** re-audits every minute; batches of 25 or 50.
-- **Sandbox mode** with 23 editable sample emails (phishing, receipts, logins, newsletters, access grants, ambiguous cases), so you can try it without signing in.
+- **Sandbox mode** with 24 editable sample emails (phishing, receipts, logins, newsletters, access grants, ambiguous cases), so you can try it without signing in.
 
 ### How a message is scored (local pass)
 
@@ -79,7 +80,7 @@ git clone https://github.com/GlitchClyde/AudiTech.git
 cd AudiTech
 npm ci
 npm run dev        # http://localhost:5173, sandbox mode works with no setup
-npm test           # 24 tests
+npm test           # 31 tests
 npm run build
 ```
 
@@ -112,7 +113,7 @@ Pushing to `main` runs `.github/workflows/deploy.yml`: audit, test, build, deplo
 
 ## Limitations
 
-- Heuristics and LLM verdicts can be wrong. Treat results as triage, not proof. The false-positive rate has not been measured on real mailboxes; the test suite covers the 23 sandbox scenarios.
+- Heuristics and LLM verdicts can be wrong. Treat results as triage, not proof. The false-positive rate has not been measured on real mailboxes; the test suite covers the 24 sandbox scenarios.
 - Brand and lookalike checks cover a fixed list (GCash, BDO, BPI, Maya, PayPal, Google, Microsoft). Add more in `src/engine/domainRep.ts`.
 - Keyword rules are English-centric.
 - GitHub Pages cannot set HTTP headers, so the CSP is delivered via `<meta>` and clickjacking protection (`frame-ancestors`) is not enforced.
