@@ -1,0 +1,85 @@
+# Auditech User Manual
+
+Auditech checks your unread Gmail for phishing and scams and sorts the rest. It runs in your browser, has no server and cannot permanently delete mail.
+
+**Contents:** [Try the demo](#1-try-the-demo) · [Install](#2-install-your-own-copy) · [Connect Gmail](#3-connect-gmail) · [Daily use](#4-daily-use) · [Scores](#5-understanding-scores) · [Privacy](#6-privacy-and-safety) · [Troubleshooting](#7-troubleshooting)
+
+---
+
+## 1. Try the demo
+Open the app. It starts in **Sandbox** mode with 24 sample emails, so no account is needed and no real mail is touched. Click a message to see why it was scored that way.
+
+## 2. Install your own copy
+You need **Node 22 or later**.
+
+```bash
+git clone https://github.com/GlitchClyde/AudiTech.git
+cd AudiTech
+npm ci
+npm run dev      # http://localhost:5173
+npm test
+npm run build    # output goes to dist/
+```
+
+To publish with GitHub Pages, open **Settings → Pages**, set **Source** to **GitHub Actions**, then push to `main`.
+
+## 3. Connect Gmail
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Gmail API**.
+2. Set up the OAuth consent screen as **External (Testing)** and add your address as a **test user**.
+3. Create an **OAuth client ID** of type **Web application**. Add your site's origin (for example `http://localhost:5173`) under **Authorized JavaScript origins**.
+4. In Auditech, open **Settings**, paste the Client ID and press **Connect Gmail & create labels**.
+
+> Testing mode is for a limited list of users. Offering the app to the public requires Google's verification.
+
+### Optional AI second opinion
+Create a Gemini API key, restrict it to your site and to the Generative Language API, paste it in **Settings** and tick the consent box. The key is cleared when you disconnect or are locked out for inactivity.
+
+## 4. Daily use
+1. Press **Audit unread**. Choose a batch of 25 or 50.
+2. Open **Quarantine** first and review each message.
+3. For a legitimate message, press **Restore to inbox**, or **Trust sender** to stop it being quarantined again.
+4. Use **Undo last move** or **Z** to reverse a mistake.
+
+| Key | Action |
+|---|---|
+| J / K | Next / previous message |
+| Enter or O | Open message (small screens) |
+| X | Select |
+| R | Restore to inbox |
+| Q | Quarantine |
+| T | Trust sender |
+| Z | Undo |
+| / | Search |
+| ? | Help |
+| Esc | Close |
+
+**Export:** in **Settings**, choose **Export CSV** or **Export JSON**.
+
+## 5. Understanding scores
+| Score | Result |
+|---|---|
+| 40 or more | Quarantined. The AI cannot override this |
+| 25 to 39 | Ambiguous. Reviewed by AI if you turned it on |
+| Under 25 | Sorted on your device |
+
+A low score does **not** prove a message is safe. Never enter a password or one-time code from an email link; open the official app or site yourself.
+
+## 6. Privacy and safety
+- The Gmail token is kept in memory and revoked on disconnect or after 15 idle minutes.
+- AI is off by default. It receives redacted text, but sender names and addresses are included as evidence.
+- History is stored in your browser. **Wipe all local data** disconnects Gmail first, then deletes history, trusted senders and keys.
+- On a shared computer, disconnect and wipe before leaving.
+
+See [security.md](security.md) for the threat model and how to report a vulnerability.
+
+## 7. Troubleshooting
+| Problem | What to do |
+|---|---|
+| Sign-in is blocked | Add your address as a test user |
+| Origin error | Make the authorized origin match your site exactly, with no path |
+| Gmail session expired or locked | Connect again |
+| AI not running | Check the key, the consent box and the key restrictions |
+| Real email quarantined | Restore it, then Trust sender |
+
+## Limitations
+Keyword rules are mostly English, brand checks cover a fixed list, and the false-positive rate has not been measured on real mailboxes.
